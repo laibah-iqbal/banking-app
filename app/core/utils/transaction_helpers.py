@@ -10,9 +10,8 @@ from fastapi import Depends, status
 
 from sqlmodel import Session, select, update
 
-from app.api.routers import data_models
+from app.core.utils import data_models
 from app.core.database import session
-from app.api.utils import oauth2
 
 from app.core.database.schemas import (
     AccountType,

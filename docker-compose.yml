@@ -19,9 +19,7 @@ services:
       retries: 5
 
   migrate:
-    build: 
-      context: .
-      dockerfile: alembic/Dockerfile
+    build: .
     env_file: .env 
     environment:
       DATABASE_HOSTNAME:  postgres
@@ -30,6 +28,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    command: ["alembic", "upgrade", "head"]
   
   redis:
     image: redis:7-alpine
