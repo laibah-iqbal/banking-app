@@ -24,8 +24,8 @@ services:
       dockerfile: alembic/Dockerfile
     env_file: .env 
     environment:
-      DATABASE_HOSTNAME: postgres
-      DATABASE_PORT: "5432"
+      DATABASE_HOSTNAME:  postgres
+      DATABASE_PORT:  ${DATABASE_PORT}
       DEBEZIUM_PASSWORD: ${DEBEZIUM_PASSWORD}
     depends_on:
       postgres:
@@ -48,8 +48,8 @@ services:
     image: banking-app:local
     env_file: .env
     environment:
-      DATABASE_HOSTNAME: postgres
-      DATABASE_PORT: "5432"
+      DATABASE_HOSTNAME:  ${DATABASE_HOSTNAME}
+      DATABASE_PORT: ${DATABASE_PORT}
       REDIS_HOST: redis
       PYTHONUNBUFFERED: "1"
     ports:
@@ -72,7 +72,9 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     volumes:
       - minio_data:/data
-      - ./minio/minio.license:/minio.license:ro
+    secrets:
+      - source: minio_license
+        target: /minio.license
     command: server --console-address ":9001" /data --license /minio.license
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
@@ -200,8 +202,12 @@ services:
     # transactions sit pending, so bring it back rather than leaving it down.
     restart: unless-stopped
   
-  volumes:
-    postgres_data:
-    redis_data:
-    minio_data:
-    kafka_data:
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  kafka_data:
+
+secrets:
+  minio_license:
+    environment: MINIO_LICENSE

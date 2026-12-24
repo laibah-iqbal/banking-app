@@ -19,9 +19,13 @@ RUN set -eu; \
     mv "/tmp/s3-sink/confluentinc-kafka-connect-s3-${S3_SINK_VERSION}" "$KAFKA_CONNECT_PLUGINS_DIR/kafka-connect-s3"; \
     rm -rf "$zip" /tmp/s3-sink
 
-COPY minio-connector.json ./connectors/minio.json
-COPY postgres-connector.json ./connectors/postgres.json
-COPY register-connectors.sh ./register-connectors.sh
+# Connector configs and the script that registers them. Absolute paths, because
+# register-connectors.sh reads /connectors/*.json and the CMD below runs
+# /register-connectors.sh; a relative path would land under the base image's
+# working directory, /kafka, instead.
+COPY minio-connector.json /connectors/minio.json
+COPY postgres_connector.json /connectors/postgres.json
+COPY register-connectors.sh /register-connectors.sh
 
 # Register the connectors in the background once the REST API is up, then start
 # the worker through the base image's entrypoint.

@@ -14,3 +14,5 @@ dbt/target
 .env.*
 !.env.example
 *.env.bak
+airflow/dbt/logs
+airflow/dbt/target
