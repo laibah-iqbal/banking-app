@@ -4,7 +4,7 @@ import json
 from fastapi import HTTPException, status
 from redis.asyncio import Redis
 
-from app.api.routers import data_models
+from app.core.utils import data_models
 from app.core.utils.redis_clients import async_redis
 
 

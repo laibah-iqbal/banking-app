@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.responses import JSONResponse
 from sqlmodel import select
 
-from app.api.routers import data_models
+from app.core.utils import data_models
 from app.api.utils import oauth2
 from app.core.database.schemas import Account, Transaction, TxnStatus, TxnType, User
 from app.core.database.session import SessionDep

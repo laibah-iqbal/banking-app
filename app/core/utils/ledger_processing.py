@@ -8,7 +8,6 @@ import uuid
 from sqlmodel import Session, select, update
 
 
-from app.api.routers import data_models
 from app.core.database import session, schemas
 
 from app.core.database.schemas import (

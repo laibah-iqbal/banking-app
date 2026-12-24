@@ -2,7 +2,7 @@ from faker import Faker
 from fastapi import APIRouter, Depends, status
 from sqlmodel import select
 
-from app.api.routers import data_models
+from app.core.utils import data_models
 from app.api.routers.authentication import hash_password
 from app.api.utils.oauth2 import get_current_user
 from app.core.database import schemas
