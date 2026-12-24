@@ -1,1 +1,0 @@
-select count(*) as n from {{ ref('stg_transactions') }} t join {{ ref('stg_accounts') }} a on a.id = t.account_id

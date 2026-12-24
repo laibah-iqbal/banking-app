@@ -1,1 +1,0 @@
-select id || ',' || balance::varchar as r from "warehouse"."main"."stg_accounts"

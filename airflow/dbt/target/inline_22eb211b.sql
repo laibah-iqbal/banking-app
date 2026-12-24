@@ -1,1 +1,0 @@
-select column_name, column_type from (describe select * from {{ source('minio_raw', 'user_accountactivity') }}) where column_name in ('after','op','ts_ms','event_date')

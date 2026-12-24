@@ -1,1 +1,0 @@
-select id || ',' || status as r from {{ ref('stg_transactions') }}

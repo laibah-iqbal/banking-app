@@ -1,1 +1,0 @@
-select id || ',' || balance::varchar as r from {{ ref('stg_accounts') }}

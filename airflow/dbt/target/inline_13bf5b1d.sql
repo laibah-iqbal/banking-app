@@ -1,1 +1,0 @@
-select account_type, is_internal, count(*) as n, sum(balance) as total_balance from {{ ref('accounts') }} group by all order by 1

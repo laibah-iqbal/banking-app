@@ -1,1 +1,0 @@
-select column_name, column_type from (describe select * from read_parquet('s3://bronze/topics/transactions.public.ledger_entries/event_date=*/*.parquet', hive_partitioning=true, union_by_name=true)) where column_name in ('after','op','ts_ms','event_date')

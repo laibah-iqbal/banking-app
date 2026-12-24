@@ -1,1 +1,0 @@
-select count(*) as n from "warehouse"."main_silver"."transactions"

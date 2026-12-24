@@ -1,1 +1,0 @@
-select '2026-11-28 20:20:28.255540+00:00' as run_started_at, '2026-11-27' as default_run_date, 'none' as var_check

@@ -1,1 +1,0 @@
-select version() as duckdb_version

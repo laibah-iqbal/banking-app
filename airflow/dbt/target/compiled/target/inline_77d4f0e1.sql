@@ -1,1 +1,0 @@
-explain analyze select * from "warehouse"."main"."stg_accounts" where event_date >= date '2026-11-26' qualify row_number() over (partition by id order by lsn desc) = 1
