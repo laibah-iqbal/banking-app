@@ -13,7 +13,8 @@ from app.core.database import session, schemas
 from app.core.database.schemas import (
     AccountType,
     Direction,
-    Account
+    Account,
+    Transaction
 )
 
 class InsufficientFunds(Exception):
@@ -214,3 +215,50 @@ def process_transfer(
         )
 
     return [debit, credit]
+
+
+def post_ledger_entries(
+    session: Session, txn: Transaction
+) -> list[schemas.LedgerEntry]:
+    """
+    Dispatch to the double-entry handler for this transaction's type.
+
+    Everything is read off the persisted transaction row rather than the API
+    request body, because the fraud consumer settles transactions it never saw
+    a request for — all it receives over Kafka is a transaction id. That is
+    also why the transfer destination has to be persisted on the row rather
+    than only living in the payload.
+
+    Does not commit. The caller commits once, so the ledger entries, the
+    account balances and the transaction status all land together or not at all.
+    """
+    if txn.txn_type == schemas.TxnType.DEPOSIT:
+        return process_deposit(
+            session=session,
+            account_id=txn.account_id,
+            amount=txn.amount,
+            transaction_id=txn.id,
+        )
+
+    if txn.txn_type == schemas.TxnType.WITHDRAWAL:
+        return process_withdrawal(
+            session=session,
+            account_id=txn.account_id,
+            amount=txn.amount,
+            transaction_id=txn.id,
+        )
+
+    if txn.txn_type == schemas.TxnType.TRANSFER:
+        if not txn.destination_account_iban:
+            raise ValueError(
+                f"Transaction {txn.id} is a transfer with no destination IBAN."
+            )
+        return process_transfer(
+            session=session,
+            source_account_id=txn.account_id,
+            target_account_iban=txn.destination_account_iban,
+            amount=txn.amount,
+            transaction_id=txn.id,
+        )
+
+    raise ValueError(f"No ledger handler for {txn.txn_type}")

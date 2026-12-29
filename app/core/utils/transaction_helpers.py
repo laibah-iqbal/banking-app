@@ -12,6 +12,7 @@ from sqlmodel import Session, select, update
 
 from app.core.utils import data_models
 from app.core.database import session
+from app.core.utils import ledger_processing
 
 from app.core.database.schemas import (
     AccountType,
@@ -68,41 +69,41 @@ def log_account_activity(
     session.refresh(accountactivity)
 
 
-async def wait_for_fraud_result(
-    redis_client, transaction_id: str, timeout: float = 2.0
-):
+# async def wait_for_fraud_result(
+#     redis_client, transaction_id: str, timeout: float = 2.0
+# ):
         
-    channel = key
+#     key = f"fraud_result:{transaction_id}"
 
-    # 1. Maybe the consumer already finished before we even started waiting
-    existing = await redis_client.get(key)
-    if existing is not None:
-        return json.loads(existing)
+#     # 1. Maybe the consumer already finished before we even started waiting
+#     existing = await redis_client.get(key)
+#     if existing is not None:
+#         return json.loads(existing)
 
-    # 2. Not there yet — subscribe BEFORE doing anything else, so we can't
-    #    miss a publish that happens while we're setting up
-    pubsub = redis_client.pubsub()
-    await pubsub.subscribe(channel)
-    try:
-        # 3. Re-check the key now that we're subscribed. This closes the
-        #    gap between step 1's GET and step 2's SUBSCRIBE actually
-        #    registering — without this, a publish landing in exactly
-        #    that gap would be missed by both the GET and the listen().
-        existing = await redis_client.get(key)
-        if existing is not None:
-            return json.loads(existing)
+#     # 2. Not there yet — subscribe BEFORE doing anything else, so we can't
+#     #    miss a publish that happens while we're setting up
+#     pubsub = redis_client.pubsub()
+#     await pubsub.subscribe(key)
+#     try:
+#         # 3. Re-check the key now that we're subscribed. This closes the
+#         #    gap between step 1's GET and step 2's SUBSCRIBE actually
+#         #    registering — without this, a publish landing in exactly
+#         #    that gap would be missed by both the GET and the listen().
+#         existing = await redis_client.get(key)
+#         if existing is not None:
+#             return json.loads(existing)
 
-        # 4. Now actually wait, bounded by a timeout
-        async with asyncio.timeout(timeout):
-            async for message in pubsub.listen():
-                if message["type"] != "message":
-                    continue
-                return json.loads(message["data"])
-    except TimeoutError:
-        return None  # caller falls back to 202 Accepted + client polls GET /transactions/{id}
-    finally:
-        await pubsub.unsubscribe(channel)
-        await pubsub.close()
+#         # 4. Now actually wait, bounded by a timeout
+#         async with asyncio.timeout(timeout):
+#             async for message in pubsub.listen():
+#                 if message["type"] != "message":
+#                     continue
+#                 return json.loads(message["data"])
+#     except TimeoutError:
+#         return None  # caller falls back to 202 Accepted + client polls GET /transactions/{id}
+#     finally:
+#         await pubsub.unsubscribe(channel)
+#         await pubsub.close()
         
 
 class Settlement(NamedTuple):
@@ -126,13 +127,6 @@ def settle_transaction(
     it completed, or mark it failed. Commits. Returns None when there was
     nothing to do — the transaction doesn't exist, or someone already settled it.
 
-    The row is locked and re-checked for PENDING before anything is written,
-    because this runs from a Kafka consumer. Delivery is at-least-once, and the
-    upsert-kafka sink re-emits a row every time a transaction's 30-minute login
-    aggregate changes, so the same transaction id genuinely does arrive more
-    than once. Without this guard each arrival would post another balanced pair
-    of ledger entries and move the balance again — the ledger would still
-    balance, which is exactly what makes the bug hard to spot.
     """
     transaction_id = uuid.UUID(str(transaction_id))
 
@@ -155,8 +149,8 @@ def settle_transaction(
         return Settlement(TxnStatus.FAILED, idempotency_key, reason)
 
     try:
-        post_ledger_entries(session, txn)
-    except InsufficientFunds as exc:
+        ledger_processing.post_ledger_entries(session, txn)
+    except ledger_processing.InsufficientFunds as exc:
         # Nothing has actually been written — the funds check runs before the
         # first entry — but roll back anyway so the FAILED flip can't inherit a
         # half-applied unit of work, then re-apply it on a clean transaction.

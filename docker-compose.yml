@@ -22,8 +22,10 @@ services:
     build: .
     env_file: .env 
     environment:
-      DATABASE_HOSTNAME:  postgres
-      DATABASE_PORT:  ${DATABASE_PORT}
+      DATABASE_HOSTNAME: postgres
+      # .env carries 5433 for host-run tooling; inside the Docker network
+      # Postgres listens on its real port.
+      DATABASE_PORT: "5432"
       DEBEZIUM_PASSWORD: ${DEBEZIUM_PASSWORD}
     depends_on:
       postgres:
@@ -47,8 +49,8 @@ services:
     image: banking-app:local
     env_file: .env
     environment:
-      DATABASE_HOSTNAME:  ${DATABASE_HOSTNAME}
-      DATABASE_PORT: ${DATABASE_PORT}
+      DATABASE_HOSTNAME: postgres
+      DATABASE_PORT: "5432"
       REDIS_HOST: redis
       PYTHONUNBUFFERED: "1"
     ports:

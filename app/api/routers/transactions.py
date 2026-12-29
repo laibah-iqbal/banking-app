@@ -6,7 +6,7 @@ from sqlmodel import select
 
 from app.core.utils import data_models
 from app.api.utils import oauth2
-from app.core.database.schemas import Account, Transaction, TxnStatus, TxnType, User
+from app.core.database.schemas import Account, Transaction, TxnStatus, TxnType, User, AccountHolder
 from app.core.database.session import SessionDep
 from app.core.utils import transaction_helpers
 from app.core.utils.idempotency import idempotency_manager
@@ -39,6 +39,13 @@ async def process_transaction(
     # Pre-flight validation. Each failure releases the idempotency lock first —
     # otherwise the key stays PROCESSING and every retry gets a 409 until the
     # TTL expires, even once the client has corrected the request.
+    if payload.amount < 1:
+        await idempotency_manager.release_lock(redis_key)
+        raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Amount < 0.",
+            )
+        
     if payload.transaction_type not in (
         TxnType.DEPOSIT,
         TxnType.WITHDRAWAL,
@@ -58,14 +65,30 @@ async def process_transaction(
         )
 
     account = session.exec(
-        select(Account).where(Account.id == payload.account_id)
-    ).first()
+            select(Account).where(Account.iban == payload.account_iban)
+        ).first()
     if account is None:
         await idempotency_manager.release_lock(redis_key)
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Account not found.",
-        )
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Account not found.",
+            )
+            
+    authorised_user_accounts_details = session.exec(
+        select(User.email,AccountHolder.user_id, AccountHolder.account_id, Account.iban)
+        .join(AccountHolder, User.id == AccountHolder.user_id, isouter=True)
+        .join(Account, Account.id == AccountHolder.account_id, isouter=True)
+        .where(User.email == payload.email)
+    ).all()
+    authorised_user_accounts = [row.iban for row in authorised_user_accounts_details]
+    if payload.account_iban not in authorised_user_accounts:
+        await idempotency_manager.release_lock(redis_key)
+        raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Account not authorised.",
+            )
+                
+    
 
     # Advisory only: the authoritative check happens under row lock inside the
     # ledger helpers, which is what catches a concurrent debit racing this one.
@@ -80,6 +103,7 @@ async def process_transaction(
         )
 
     try:
+        payload.account_id = account.id
         transaction_id = transaction_helpers.insert_transaction(
             transaction=payload,
             idempotency_key=idempotency_key,
@@ -95,20 +119,6 @@ async def process_transaction(
             detail="Transaction failed. Idempotency lock cleared for retry.",
         )
 
-    fraud_flag = await transaction_helpers.wait_for_fraud_result(
-        async_redis, transaction_id=transaction_id
-    )
-
-    if fraud_flag is None:
-        print(f"Fraud scoring still pending for transaction {transaction_id}")
-        status_code, body = transaction_helpers.transaction_response(
-            TxnStatus.PENDING, transaction_id=transaction_id
-        )
-        return JSONResponse(
-            status_code=status_code, content=body, headers={"X-Cache": "MISS"}
-        )
-
-    session.expire_all()
     txn = session.get(Transaction, transaction_id)
 
     status_code, body = transaction_helpers.transaction_response(

@@ -80,7 +80,7 @@ class FraudDetectionConsumer(CustomConsumer):
         every other consumer sharing this process — for the whole round trip.
         """
         with Session(engine) as session:
-            return ledger_processing.settle_transaction(session, transaction_id, fraud_flag)
+            return transaction_helpers.settle_transaction(session, transaction_id, fraud_flag)
     
     async def _process_message(self, msg):
         # Reads Debezium's change events for the transactions table directly.
@@ -139,9 +139,9 @@ class FraudDetectionConsumer(CustomConsumer):
             response_body=body,
         )
 
-        key = f"fraud_result:{transaction_id}"
-        await async_redis.set(key, json.dumps(fraud_flag), ex=300)
-        await async_redis.publish(key, json.dumps(fraud_flag))
+        # key = f"fraud_result:{transaction_id}"
+        # await async_redis.set(key, json.dumps(fraud_flag), ex=300)
+        # await async_redis.publish(key, json.dumps(fraud_flag))
 
 class CDC_Ledger_Consumer(CustomConsumer):
     async def _process_message(self, msg):

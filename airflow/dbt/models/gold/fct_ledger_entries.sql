@@ -25,18 +25,13 @@ select l.id
     , coalesce(a.id, {{ external_account_id() }}) as account_id
     , l.account_iban
     , a.id is null as is_external_account
-    -- the transaction type never changes after creation, so it is safe to keep
-    -- on the fact; status does change, so it belongs on fct_transactions instead
     , t.txn_type
     , t.currency
     , l.direction
     , l.amount
-    -- Credits add to an account's balance and debits subtract from it. Summed
-    -- per account this is the balance change; summed per transaction it is 0.
     , case when l.direction = 'C' then l.amount else -l.amount end as signed_amount
     , l.balance_after
     , l.created_at
-    -- joins to dim_date
     , cast(l.created_at as date) as entry_date
     , l.loaded_at
 from ledger l

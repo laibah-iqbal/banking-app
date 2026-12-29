@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, ConfigDict
 
 from app.core.database.schemas import TxnType
 
@@ -42,8 +42,9 @@ class UserOut(BaseModel):
     accounts : list[AccountBase]
     
 class TransactionBase(BaseModel):
-    initiated_by: str
-    account_id: str
+    model_config = ConfigDict(extra="allow")
+    email: str
+    account_iban: str
     transaction_type: TxnType
     # Decimal, not float: this value is compared against and arithmetic'd
     # with accounts.balance / ledger_entries.amount, which are NUMERIC(18,2).
@@ -54,6 +55,9 @@ class TransactionBase(BaseModel):
     description: Optional[str] = None
     target_account_iban: Optional[str] = None
 
+class TransactionInsert(TransactionBase):
+    account_id: str
+    
 class TransactionFailed(TransactionBase):
     reason: str
 

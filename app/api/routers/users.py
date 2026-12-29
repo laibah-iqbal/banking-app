@@ -1,5 +1,5 @@
 from faker import Faker
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, HTTPException
 from sqlmodel import select
 
 from app.core.utils import data_models
@@ -14,6 +14,15 @@ fake = Faker()
 
 @router.post("", response_model=data_models.UserOut, status_code=status.HTTP_201_CREATED)
 async def register_user(payload: data_models.UserBase, session: SessionDep) -> schemas.User:
+    
+    user_email = session.exec(select(schemas.User.email).where(schemas.User.email == payload.email)).first()
+    user_phone = session.exec(select(schemas.User.phone_number).where(schemas.User.phone_number == payload.phone_number)).first()
+        
+    if user_email:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail="Account with email already exists.")
+    if user_phone:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail="Account with phone number alreadye exists.")
+    
     password_hash = hash_password(payload.password)
     user = schemas.User(
         email=payload.email,
