@@ -39,11 +39,11 @@ async def process_transaction(
     # Pre-flight validation. Each failure releases the idempotency lock first —
     # otherwise the key stays PROCESSING and every retry gets a 409 until the
     # TTL expires, even once the client has corrected the request.
-    if payload.amount < 1:
+    if payload.amount <= 0:
         await idempotency_manager.release_lock(redis_key)
         raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Amount < 0.",
+                detail="Amount <= 0.",
             )
         
     if payload.transaction_type not in (
@@ -78,7 +78,7 @@ async def process_transaction(
         select(User.email,AccountHolder.user_id, AccountHolder.account_id, Account.iban)
         .join(AccountHolder, User.id == AccountHolder.user_id, isouter=True)
         .join(Account, Account.id == AccountHolder.account_id, isouter=True)
-        .where(User.email == payload.email)
+        .where(User.id == current_user.id)
     ).all()
     authorised_user_accounts = [row.iban for row in authorised_user_accounts_details]
     if payload.account_iban not in authorised_user_accounts:
