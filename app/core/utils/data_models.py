@@ -43,7 +43,6 @@ class UserOut(BaseModel):
     
 class TransactionBase(BaseModel):
     model_config = ConfigDict(extra="allow")
-    email: str
     account_iban: str
     transaction_type: TxnType
     # Decimal, not float: this value is compared against and arithmetic'd
