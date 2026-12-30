@@ -1,8 +1,5 @@
 import pytest
-from .conftest import client, existing_user, auth_token, auth_headers
 from fastapi.testclient import TestClient
-from app.main import app
-
     
 def test_register_new_user(client, new_user):
     response = client.post("/users", json=new_user)

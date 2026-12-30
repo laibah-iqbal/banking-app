@@ -18,7 +18,7 @@ def _make_user(first_name="Test"):
 def _get_auth_token(client: TestClient, user: dict) -> str:
     response = client.post(
         "/login",
-        json={"username": user["email"], "password": user["password"]},
+        data={"username": user["email"], "password": user["password"]},
     )
     assert response.status_code == 200
     return response.json()["access_token"]
